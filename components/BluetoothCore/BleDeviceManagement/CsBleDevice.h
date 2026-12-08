@@ -233,10 +233,12 @@ private:
     void AbortConnection(const char* reason);
     void RestartLinkWatchdog(uint32_t timeoutMs);
     void HandleLinkWatchdog();
+    void SampleRssi();
 
 private:
     static void ReconnectTimerCallback(void* arg);
     static void LinkWatchdogTimerCallback(void* arg);
+    static void RssiTimerCallback(void* arg);
 
 protected:
     static int OnServiceDiscovered(
@@ -298,6 +300,7 @@ protected:
     virtual void OnCharacteristicsDiscovered() {}
     virtual void OnMtuNegotiated(const uint16_t mtu) { (void)mtu; }
     virtual void OnReady() {}
+    virtual void OnRssiUpdated(const int8_t rssi) { (void)rssi; }
     virtual bool ShouldAutoReconnect(const int reason) const { (void)reason; return _autoReconnectEnabled; }
     virtual void OnNotificationReceived(
         const CsBleGattCharacteristic* characteristic,
@@ -325,6 +328,7 @@ protected:
     CsBleResolvedGattProfile _resolvedGattProfile = {};
     uint16_t _cccdHandle = 0;
     CsBleAuthState _authState = CsBleAuthState::Unknown;
+    static constexpr size_t AuthTokenLength = 17U;
     std::optional<std::array<uint8_t, AuthTokenLength>> _authToken;
 
 protected:
@@ -333,11 +337,15 @@ protected:
     uint8_t _reconnectAttempts = 0;
     uint32_t _minReconnectDelayMs = 500;
     uint32_t _maxReconnectDelayMs = 5000;
-    static constexpr size_t AuthTokenLength = 17U;
     static constexpr uint32_t HandshakeTimeoutMs = 30000U;
     static constexpr uint32_t LinkSilenceTimeoutMs = 10000U;
+    static constexpr uint32_t FirstRssiSampleDelayMs = 1000U;
+    static constexpr uint32_t RssiSampleIntervalMs = 5000U;
+    static constexpr int8_t RssiUnavailable = 127;
+    int8_t _lastRssi = RssiUnavailable;
     BleUtilities::CsBleHostTimer _reconnectTimer{&CsBleDevice::ReconnectTimerCallback, this};
     BleUtilities::CsBleHostTimer _linkWatchdogTimer{&CsBleDevice::LinkWatchdogTimerCallback, this};
+    BleUtilities::CsBleHostTimer _rssiTimer{&CsBleDevice::RssiTimerCallback, this};
 
 private:
     std::unique_ptr<BleTransport::CsBleQueueProcessor> _queueProcessor;

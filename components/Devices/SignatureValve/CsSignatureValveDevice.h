@@ -49,6 +49,7 @@ protected:
     void OnConnectFailed(int status) override;
     void OnDisconnected(int reason) override;
     void OnReady() override;
+    void OnRssiUpdated(int8_t rssi) override;
     void OnPayloadReceived(const std::vector<uint8_t>& payload) override;
     void OnPacketDecoded(const std::vector<CsBlePacketChange>& changes) override;
 
@@ -60,6 +61,7 @@ private:
 private:
     CsSignatureValveState _state;
     bool _haDiscoveryPublished = false;
+    bool _haRssiDiscoveryPublished = false;
     CsSignatureValveHaPublisher _haPublisher;
     CsSignatureValvePacketParser _packetParser;
     std::unique_ptr<CsSignatureValveWriter> _writer;

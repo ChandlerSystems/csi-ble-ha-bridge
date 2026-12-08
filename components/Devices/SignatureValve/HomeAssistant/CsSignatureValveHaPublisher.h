@@ -1,5 +1,6 @@
 #pragma once
 #include "CsCore.h"
+#include <cstdint>
 #include <functional>
 #include <string>
 
@@ -28,6 +29,8 @@ public:
     bool PublishDiscovery(const CsSignatureValveDevice& device) const;
     bool PublishState(const CsSignatureValveDevice& device) const;
     bool PublishAvailability(const CsSignatureValveDevice& device, bool online) const;
+    bool PublishRssiDiscovery(const CsSignatureValveDevice& device) const;
+    bool PublishRssi(const CsSignatureValveDevice& device, int8_t rssi) const;
 
 public:
     void LogDiscoveryEntities(const CsSignatureValveDevice& device) const;

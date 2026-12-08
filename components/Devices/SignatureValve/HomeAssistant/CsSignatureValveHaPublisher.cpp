@@ -138,6 +138,11 @@ static std::string BuildBridgeStatusTopic()
     return std::string(BaseTopic) + "/status";
 }
 
+static std::string BuildRssiTopic(const std::string& deviceId)
+{
+    return std::string(BaseTopic) + "/" + deviceId + "/rssi";
+}
+
 static std::string BuildDiscoveryTopic(
     const std::string& deviceId,
     const CsSignatureValveHaEntityDefinition& entity
@@ -348,6 +353,38 @@ bool CsSignatureValveHaPublisher::PublishAvailability(const CsSignatureValveDevi
     );
 
     return Publish(topic, payload, true);
+}
+
+bool CsSignatureValveHaPublisher::PublishRssiDiscovery(const CsSignatureValveDevice& device) const
+{
+    const std::string deviceId = BuildDeviceId(device);
+    const std::string uniqueId = deviceId + "_rssi";
+    const std::string topic = std::string(DiscoveryPrefix) + "/sensor/" + deviceId + "/rssi/config";
+    std::ostringstream json;
+
+    json << "{";
+    json << "\"name\":\"Signal Strength\",";
+    json << "\"object_id\":\"" << JsonEscape(uniqueId) << "\",";
+    json << "\"unique_id\":\"" << JsonEscape(uniqueId) << "\",";
+    json << "\"state_topic\":\"" << JsonEscape(BuildRssiTopic(deviceId)) << "\",";
+    json << "\"device_class\":\"signal_strength\",";
+    json << "\"state_class\":\"measurement\",";
+    json << "\"unit_of_measurement\":\"dBm\",";
+    json << "\"availability_topic\":\"" << JsonEscape(BuildBridgeStatusTopic()) << "\",";
+    json << "\"device\":{";
+    json << "\"identifiers\":[\"" << JsonEscape(deviceId) << "\"],";
+    json << "\"name\":\"" << JsonEscape(BuildDeviceName(device)) << "\",";
+    json << "\"manufacturer\":\"" << Manufacturer << "\",";
+    json << "\"model\":\"" << Model << "\"";
+    json << "}";
+    json << "}";
+
+    return Publish(topic, json.str(), true);
+}
+
+bool CsSignatureValveHaPublisher::PublishRssi(const CsSignatureValveDevice& device, int8_t rssi) const
+{
+    return Publish(BuildRssiTopic(BuildDeviceId(device)), std::to_string(rssi), true);
 }
 
 void CsSignatureValveHaPublisher::LogDiscoveryEntities(const CsSignatureValveDevice& device) const

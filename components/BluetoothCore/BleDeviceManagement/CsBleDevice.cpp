@@ -21,6 +21,7 @@ CsBleDevice::~CsBleDevice()
 {
     _reconnectTimer.Stop();
     _linkWatchdogTimer.Stop();
+    _rssiTimer.Stop();
 }
 
 void CsBleDevice::UpdateAdvertisement(const CsBleAdvertisement& advertisement)
@@ -184,6 +185,8 @@ int CsBleDevice::BleGapEventHandler(struct ble_gap_event* event)
                 _authState = CsBleAuthState::Unauthenticated;
                 SetConnectionState(CsBleConnectionState::Connected);
                 RestartLinkWatchdog(HandshakeTimeoutMs);
+                _lastRssi = RssiUnavailable;
+                _rssiTimer.Start(FirstRssiSampleDelayMs);
 
                 ESP_LOGI(CsBleDevice::Tag(), "Connected! [Connection Handle: %u]", _connHandle);
 
@@ -210,7 +213,13 @@ int CsBleDevice::BleGapEventHandler(struct ble_gap_event* event)
         {
             const int reason = event->disconnect.reason;
 
-            ESP_LOGW(CsBleDevice::Tag(), "Disconnected [Reason: %d]", reason);
+            ESP_LOGW(
+                CsBleDevice::Tag(),
+                "Disconnected [Reason: %d] [Last RSSI: %d dBm%s]",
+                reason,
+                _lastRssi,
+                _lastRssi == RssiUnavailable ? " (not sampled)" : ""
+            );
 
             ClearConnectionSession();
             SetConnectionState(CsBleConnectionState::Idle);
@@ -421,6 +430,7 @@ void CsBleDevice::ClearConnectionSession()
     }
 
     _linkWatchdogTimer.Stop();
+    _rssiTimer.Stop();
     _initializationQueuedWorkPending = false;
     _connHandle = BLE_HS_CONN_HANDLE_NONE;
     _negotiatedMtu = CsBleMinMtu;
@@ -614,6 +624,42 @@ void CsBleDevice::HandleLinkWatchdog()
     {
         AbortConnection("Connection setup didn't complete in time");
     }
+}
+
+void CsBleDevice::SampleRssi()
+{
+    if (_connHandle == BLE_HS_CONN_HANDLE_NONE)
+    {
+        return;
+    }
+
+    int8_t rssi = RssiUnavailable;
+    const int result = ble_gap_conn_rssi(_connHandle, &rssi);
+
+    if (result == ESUCCESS && rssi != RssiUnavailable)
+    {
+        _lastRssi = rssi;
+        ESP_LOGI(CsBleDevice::Tag(), "RSSI: %d dBm", rssi);
+        OnRssiUpdated(rssi);
+    }
+    else
+    {
+        ESP_LOGW(CsBleDevice::Tag(), "Failed to read RSSI [Result: %d]", result);
+    }
+
+    _rssiTimer.Start(RssiSampleIntervalMs);
+}
+
+void CsBleDevice::RssiTimerCallback(void* arg)
+{
+    auto* device = static_cast<CsBleDevice*>(arg);
+
+    if (device == nullptr)
+    {
+        return;
+    }
+
+    device->SampleRssi();
 }
 
 void CsBleDevice::LinkWatchdogTimerCallback(void* arg)

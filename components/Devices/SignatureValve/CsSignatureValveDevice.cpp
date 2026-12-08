@@ -125,6 +125,16 @@ void CsSignatureValveDevice::OnReady()
     ESP_LOGI(CsSignatureValveDevice::Tag(), "Signature Valve is ready");
 }
 
+void CsSignatureValveDevice::OnRssiUpdated(int8_t rssi)
+{
+    if (!_haRssiDiscoveryPublished)
+    {
+        _haRssiDiscoveryPublished = _haPublisher.PublishRssiDiscovery(*this);
+    }
+
+    _haPublisher.PublishRssi(*this, rssi);
+}
+
 void CsSignatureValveDevice::OnPayloadReceived(const std::vector<uint8_t>& payload)
 {
     ESP_LOGI(
